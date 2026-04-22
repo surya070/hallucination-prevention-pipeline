@@ -1,0 +1,375 @@
+[
+  {
+    "user_id": "test_user",
+    "prompt_text": "Tell me about the president",
+    "context": {
+      "entities": [],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "hellooo",
+    "context": {
+      "entities": [
+        "hellooo"
+      ],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the president",
+    "context": {
+      "entities": [],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the president",
+    "context": {
+      "entities": [],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "who is the president of india",
+    "context": {
+      "entities": [
+        "india"
+      ],
+      "domains": [
+        "History / Politics",
+        "Geography / Culture"
+      ],
+      "task_type": "factual_lookup",
+      "time_refs": [],
+      "risk_signals": []
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "who is the president of india",
+    "context": {
+      "entities": [
+        "india"
+      ],
+      "domains": [
+        "History / Politics",
+        "Geography / Culture"
+      ],
+      "task_type": "factual_lookup",
+      "time_refs": [],
+      "risk_signals": []
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "who is the president of india",
+    "context": {
+      "entities": [
+        "india"
+      ],
+      "domains": [
+        "Geography / Culture",
+        "History / Politics"
+      ],
+      "task_type": "factual_lookup",
+      "time_refs": [],
+      "risk_signals": []
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "Who is the current president of India?",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture",
+        "History / Politics"
+      ],
+      "task_type": "factual_lookup",
+      "time_refs": [
+        "current"
+      ],
+      "risk_signals": [
+        "temporal"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "How is the weather",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "What is the current weather like in India?",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture"
+      ],
+      "task_type": "explanation",
+      "time_refs": [
+        "current"
+      ],
+      "risk_signals": [
+        "temporal"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "How is the weather",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "What is the current weather like in India?",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture"
+      ],
+      "task_type": "explanation",
+      "time_refs": [
+        "current"
+      ],
+      "risk_signals": [
+        "temporal"
+      ]
+    }
+  },
+  {
+    "user_id": "test",
+    "prompt_text": "Tell me about the president",
+    "context": {
+      "entities": [],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "test",
+    "prompt_text": "Tell me about the president of India",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture",
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": []
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "tell me about the president",
+    "context": {
+      "entities": [],
+      "domains": [
+        "History / Politics"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "What is the name of the current president of India, and what are their main responsibilities?",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture",
+        "History / Politics"
+      ],
+      "task_type": "explanation",
+      "time_refs": [
+        "current"
+      ],
+      "risk_signals": [
+        "temporal"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whats the weather like",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "What is the current weather like in India?",
+    "context": {
+      "entities": [
+        "India"
+      ],
+      "domains": [
+        "Geography / Culture"
+      ],
+      "task_type": "explanation",
+      "time_refs": [
+        "current"
+      ],
+      "risk_signals": [
+        "temporal"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the mayor",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the mayor",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the mayor",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the mayor",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  },
+  {
+    "user_id": "user_puvlmscgj",
+    "prompt_text": "whos the mayor",
+    "context": {
+      "entities": [],
+      "domains": [
+        "General"
+      ],
+      "task_type": "general",
+      "time_refs": [],
+      "risk_signals": [
+        "ambiguity"
+      ]
+    }
+  }
+]

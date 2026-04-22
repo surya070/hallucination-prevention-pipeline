@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hallucination Prevention Pipeline — Full Project Overview</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #080a12;
+      --surface:    #10121c;
+      --card:       #161929;
+      --border:     #222540;
+      --border2:    #2e3260;
+      --text:       #dde1f0;
+      --muted:      #5a6080;
+      --muted2:     #8892b0;
+      --blue:       #5b8aff;
+      --blue-dim:   #111e44;
+      --blue-bright:#a0bcff;
+      --purple:     #a87fff;
+      --purple-dim: #1e1040;
+      --purple-b:   #c8a8ff;
+      --green:      #3fcf8e;
+      --green-dim:  #0b2e1e;
+      --green-b:    #7eeec0;
+      --orange:     #f5a623;
+      --orange-dim: #2e1c00;
+      --red:        #f06060;
+      --red-dim:    #2e0e0e;
+      --teal:       #38bdf8;
+      --teal-dim:   #082433;
+      --yellow:     #fcd34d;
+      --yellow-dim: #2a1f00;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    /* ── NAV ────────────────────────────────────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(8,10,18,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 52px;
+      overflow-x: auto;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    nav a:hover { color: var(--text); background: var(--surface); }
+    nav .nav-logo { color: var(--blue-bright); font-weight: 700; font-size: 0.85rem; margin-right: 8px; padding-right: 16px; border-right: 1px solid var(--border); }
+
+    /* ── PAGE SECTIONS ──────────────────────────────────────────────────── */
+    section { padding: 80px 24px; max-width: 1000px; margin: 0 auto; }
+    section + section { border-top: 1px solid var(--border); }
+
+    /* ── HERO ────────────────────────────────────────────────────────────── */
+    #hero {
+      text-align: center;
+      padding: 100px 24px 80px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--blue);
+      border: 1px solid #1e3070;
+      background: var(--blue-dim);
+      padding: 5px 14px;
+      border-radius: 99px;
+      margin-bottom: 20px;
+    }
+
+    #hero h1 {
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 18px;
+    }
+
+    #hero h1 span { color: var(--blue-bright); }
+
+    #hero p {
+      font-size: 1.05rem;
+      color: var(--muted2);
+      max-width: 560px;
+      margin: 0 auto 32px;
+      line-height: 1.8;
+    }
+
+    .badge-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 40px;
+    }
+
+    .badge {
+      padding: 5px 14px;
+      border-radius: 99px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .badge.blue   { background: var(--blue-dim);   color: var(--blue-bright); border: 1px solid #203570; }
+    .badge.purple { background: var(--purple-dim); color: var(--purple-b);    border: 1px solid #3d2070; }
+    .badge.green  { background: var(--green-dim);  color: var(--green-b);     border: 1px solid #1a5040; }
+    .badge.orange { background: var(--orange-dim); color: var(--orange);      border: 1px solid #4a3000; }
+
+    /* ── SECTION HEADING ─────────────────────────────────────────────────── */
+    .sec-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .sec-intro {
+      color: var(--muted2);
+      font-size: 0.95rem;
+      max-width: 680px;
+      margin-bottom: 40px;
+      line-height: 1.8;
+    }
+
+    /* ── CARDS ────────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 28px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    /* ── STAT ROW ─────────────────────────────────────────────────────────── */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      text-align: center;
+    }
+
+    .stat-card .val {
+      font-size: 1.9rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .stat-card .lbl {
+      font-size: 0.73rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-blue   .val { color: var(--blue-bright); }
+    .stat-purple .val { color: var(--purple-b); }
+    .stat-green  .val { color: var(--green-b); }
+    .stat-orange .val { color: var(--orange); }
+    .stat-teal   .val { color: var(--teal); }
+
+    /* ── PIPELINE DIAGRAM ─────────────────────────────────────────────────── */
+    .pipe-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      position: relative;
+    }
+
+    .pipe-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      position: relative;
+    }
+
+    .pipe-step + .pipe-step { margin-top: 0; }
+
+    .pipe-connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 40px;
+      flex-shrink: 0;
+    }
+
+    .pipe-num {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+
+    .pipe-line {
+      width: 2px;
+      flex: 1;
+      min-height: 28px;
+      margin: 0 auto;
+    }
+
+    .pipe-body {
+      flex: 1;
+      padding-bottom: 24px;
+    }
+
+    .pipe-body h3 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .pipe-body p {
+      font-size: 0.83rem;
+      color: var(--muted2);
+      line-height: 1.65;
+    }
+
+    .pipe-tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pipe-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 99px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Blue pipeline */
+    .blue-pipe .pipe-num  { background: var(--blue-dim); color: var(--blue-bright); border: 2px solid #2a4090; }
+    .blue-pipe .pipe-line { background: linear-gradient(to bottom, #2a4090, #162050); }
+    .blue-pipe .pipe-tag  { background: var(--blue-dim); color: var(--blue-bright); border: 1px solid #1e3070; }
+
+    /* Purple pipeline */
+    .purple-pipe .pipe-num  { background: var(--purple-dim); color: var(--purple-b); border: 2px solid #4a2a90; }
+    .purple-pipe .pipe-line { background: linear-gradient(to bottom, #4a2a90, #1e1040); }
+    .purple-pipe .pipe-tag  { background: var(--purple-dim); color: var(--purple-b); border: 1px solid #3a1a70; }
+
+    /* Green pipeline */
+    .green-pipe .pipe-num  { background: var(--green-dim); color: var(--green-b); border: 2px solid #1a6040; }
+    .green-pipe .pipe-line { background: linear-gradient(to bottom, #1a6040, #0a2418); }
+    .green-pipe .pipe-tag  { background: var(--green-dim); color: var(--green-b); border: 1px solid #1a5030; }
+
+    /* ── FLOW DIAGRAM (horizontal) ────────────────────────────────────────── */
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      flex-wrap: wrap;
+      margin: 24px 0;
+    }
+
+    .flow-node {
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-align: center;
+      min-width: 110px;
+      line-height: 1.4;
+    }
+
+    .flow-arrow {
+      color: var(--muted);
+      font-size: 1.2rem;
+      padding: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .flow-node.blue   { background: var(--blue-dim);   color: var(--blue-bright); border: 1px solid #203570; }
+    .flow-node.purple { background: var(--purple-dim); color: var(--purple-b);    border: 1px solid #3d2070; }
+    .flow-node.green  { background: var(--green-dim);  color: var(--green-b);     border: 1px solid #1a5040; }
+    .flow-node.orange { background: var(--orange-dim); color: var(--orange);      border: 1px solid #4a3000; }
+    .flow-node.teal   { background: var(--teal-dim);   color: var(--teal);        border: 1px solid #0e3d55; }
+    .flow-node.red    { background: var(--red-dim);    color: var(--red);         border: 1px solid #5a1010; }
+
+    /* ── TABLE ────────────────────────────────────────────────────────────── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 16px;
+    }
+
+    th {
+      background: var(--surface);
+      color: var(--muted2);
+      font-weight: 600;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border2);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .td-green  { color: var(--green-b); font-weight: 600; }
+    .td-blue   { color: var(--blue-bright); font-weight: 600; }
+    .td-purple { color: var(--purple-b); font-weight: 600; }
+    .td-orange { color: var(--orange); font-weight: 600; }
+
+    /* ── FEATURE WEIGHT BAR ──────────────────────────────────────────────── */
+    .weight-bar-wrap { display: flex; align-items: center; gap: 10px; }
+    .weight-bar { height: 6px; border-radius: 99px; flex-shrink: 0; }
+    .weight-label { font-size: 0.78rem; color: var(--muted2); }
+
+    /* ── CODE BLOCK ──────────────────────────────────────────────────────── */
+    pre {
+      background: #0a0c14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      color: #c9d1d9;
+      line-height: 1.7;
+      margin-top: 14px;
+    }
+
+    .kw  { color: #7dc4e4; }
+    .fn  { color: #8aadf4; }
+    .cm  { color: #5a6280; font-style: italic; }
+    .st  { color: #a6e3a1; }
+    .num { color: #f5a97f; }
+
+    /* ── TWO-COL ─────────────────────────────────────────────────────────── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ── DECISION BOX ─────────────────────────────────────────────────────── */
+    .decision-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .decision-box {
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .decision-box .level { font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 4px; }
+    .decision-box .range { font-size: 0.72rem; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+    .decision-box .action { font-size: 0.78rem; }
+    .decision-box.low    { background: #052e16; border: 1px solid #16a34a; }
+    .decision-box.medium { background: #1c1700; border: 1px solid #ca8a04; }
+    .decision-box.high   { background: #1f0707; border: 1px solid #dc2626; }
+    .decision-box.low    .level { color: #4ade80; }
+    .decision-box.medium .level { color: #facc15; }
+    .decision-box.high   .level { color: #f87171; }
+    .decision-box .range { color: #6b7280; }
+    .decision-box .action { color: #c9d1d9; }
+
+    /* ── DIVIDER ─────────────────────────────────────────────────────────── */
+    .divider { height: 1px; background: var(--border); margin: 32px 0; }
+
+    /* ── SLIDES SECTION ──────────────────────────────────────────────────── */
+    #slides { background: var(--surface); }
+    #slides > * { max-width: 1000px; margin-left: auto; margin-right: auto; }
+
+    .slide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      margin-top: 28px;
+    }
+
+    .slide-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .slide-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+
+    .slide-header {
+      padding: 14px 20px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slide-num {
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 8px;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+
+    .slide-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .slide-body {
+      padding: 16px 20px 20px;
+    }
+
+    .slide-body ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .slide-body ul li {
+      font-size: 0.82rem;
+      color: var(--muted2);
+      padding-left: 16px;
+      position: relative;
+      line-height: 1.55;
+    }
+
+    .slide-body ul li::before {
+      content: "›";
+      position: absolute;
+      left: 0;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .slide-body .slide-note {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: 8px;
+      font-size: 0.77rem;
+      color: var(--muted);
+      border-left: 3px solid var(--border2);
+    }
+
+    .slide-type-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 99px;
+      letter-spacing: 0.05em;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .slide-type-tag.intro  { background: var(--blue-dim);   color: var(--blue);   border: 1px solid #1e3060; }
+    .slide-type-tag.m1     { background: #0f2030;           color: var(--teal);   border: 1px solid #1a4050; }
+    .slide-type-tag.m2     { background: var(--purple-dim); color: var(--purple); border: 1px solid #3a1a60; }
+    .slide-type-tag.result { background: var(--green-dim);  color: var(--green);  border: 1px solid #1a5030; }
+    .slide-type-tag.close  { background: var(--orange-dim); color: var(--orange); border: 1px solid #4a2800; }
+
+    /* ── STRATEGY TABLE ──────────────────────────────────────────────────── */
+    .strategy-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 600px) { .strategy-grid { grid-template-columns: 1fr; } }
+
+    .strategy-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .strategy-card .sig {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .strategy-card .repair-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .strategy-card .example {
+      font-size: 0.75rem;
+      color: var(--muted2);
+      line-height: 1.55;
+    }
+
+    .strategy-card .example .orig { color: var(--red); }
+    .strategy-card .example .fixed { color: var(--green-b); }
+
+    .sig.amb   { color: var(--orange); }
+    .sig.temp  { color: var(--teal); }
+    .sig.comp  { color: var(--purple-b); }
+    .sig.rare  { color: var(--yellow); }
+
+    /* ── FOOTER ──────────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── NAV ──────────────────────────────────────────────────────────────── -->
+<nav>
+  <span class="nav-logo">HalluStop</span>
+  <a href="#hero">Overview</a>
+  <a href="#problem">Problem</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#module1">Module 1</a>
+  <a href="#module2">Module 2</a>
+  <a href="#pipeline">Full Pipeline</a>
+  <a href="#results">Results</a>
+  <a href="#tech">Tech Stack</a>
+  <a href="#slides">Slides</a>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────────────────────── -->
+<section id="hero">
+  <div class="hero-tag">RVU &nbsp;·&nbsp; FGAI Course Project</div>
+  <h1>Pre-Generation <span>Hallucination</span><br>Prevention Pipeline</h1>
+  <p>A two-module AI system that predicts hallucination risk in user prompts and automatically repairs high-risk prompts before they reach an LLM — combining ML classifiers, contextual memory, vector retrieval, and generative AI.</p>
+  <div class="badge-row">
+    <span class="badge blue">Python · Flask</span>
+    <span class="badge blue">XGBoost · Logistic Regression</span>
+    <span class="badge purple">Gemini 2.5 Flash</span>
+    <span class="badge purple">FAISS · SQLite</span>
+    <span class="badge green">HaluEval Dataset</span>
+    <span class="badge orange">ROC-AUC 0.83</span>
+  </div>
+  <div class="stat-row">
+    <div class="stat-card stat-blue"><div class="val">4,000</div><div class="lbl">Training Pairs</div></div>
+    <div class="stat-card stat-teal"><div class="val">391</div><div class="lbl">Features / Prompt</div></div>
+    <div class="stat-card stat-green"><div class="val">0.83</div><div class="lbl">Detection AUC</div></div>
+    <div class="stat-card stat-purple"><div class="val">3</div><div class="lbl">Repair Iterations Max</div></div>
+    <div class="stat-card stat-orange"><div class="val">2</div><div class="lbl">Modules</div></div>
+  </div>
+</section>
+
+<!-- ── PROBLEM ───────────────────────────────────────────────────────────── -->
+<section id="problem">
+  <div class="sec-label">The Problem</div>
+  <h2>LLMs Hallucinate — and We Can't Always Tell</h2>
+  <p class="sec-intro">Large Language Models generate fluent, confident-sounding text. But they frequently fabricate facts, confuse entities, and invent citations. Most detection systems catch hallucinations <em>after</em> they've already been generated.</p>
+
+  <div class="card-grid">
+    <div class="card">
+      <h3 style="color:var(--red); margin-bottom:10px;">What is Hallucination?</h3>
+      <p style="font-size:0.85rem; color:var(--muted2);">An LLM response that appears confident and fluent but contains factually incorrect, fabricated, or unverifiable information. The model "hallucinates" knowledge it does not have.</p>
+      <div class="divider"></div>
+      <p style="font-size:0.82rem; color:var(--muted2);">Example: <em style="color:var(--red)">"Tell me about the president"</em> — without context, an LLM may invent a name, confuse countries, or give outdated information.</p>
+    </div>
+
+    <div class="card">
+      <h3 style="color:var(--orange); margin-bottom:10px;">Why Prompts Matter</h3>
+      <p style="font-size:0.85rem; color:var(--muted2);">Hallucination risk is strongly correlated with prompt quality. Vague, temporally sensitive, or entity-sparse prompts dramatically increase the chance of incorrect responses.</p>
+      <div class="divider"></div>
+      <p style="font-size:0.82rem; color:var(--muted2);">Key signals: <strong style="color:var(--orange)">ambiguity</strong> · <strong style="color:var(--teal)">temporal sensitivity</strong> · <strong style="color:var(--purple-b)">reasoning complexity</strong> · <strong style="color:var(--yellow)">entity rarity</strong></p>
+    </div>
+
+    <div class="card">
+      <h3 style="color:var(--blue-bright); margin-bottom:10px;">Our Approach</h3>
+      <p style="font-size:0.85rem; color:var(--muted2);">Instead of detecting hallucinations after generation, we <strong>prevent them before generation</strong> by:</p>
+      <ul style="margin-top:10px; padding-left:16px; display:flex; flex-direction:column; gap:6px;">
+        <li style="font-size:0.82rem; color:var(--muted2);">Scoring hallucination risk from the prompt alone</li>
+        <li style="font-size:0.82rem; color:var(--muted2);">Automatically rewriting risky prompts with AI + memory</li>
+        <li style="font-size:0.82rem; color:var(--muted2);">Iterating until risk is below the safety threshold</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ── ARCHITECTURE ──────────────────────────────────────────────────────── -->
+<section id="architecture">
+  <div class="sec-label">System Design</div>
+  <h2>Two-Module Architecture</h2>
+  <p class="sec-intro">The system is split into two cleanly separated modules that communicate through a shared risk score and a context memory store.</p>
+
+  <div class="flow" style="justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:36px;">
+    <div class="flow-node blue" style="font-size:0.9rem; padding:14px 22px;">User Prompt</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node teal" style="font-size:0.9rem; padding:14px 22px;">Module 1<br><span style="font-size:0.72rem; font-weight:400;">Risk Analyzer</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node orange" style="font-size:0.9rem; padding:14px 22px;">Risk Score<br><span style="font-size:0.72rem; font-weight:400;">LOW / MED / HIGH</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node purple" style="font-size:0.9rem; padding:14px 22px;">Module 2<br><span style="font-size:0.72rem; font-weight:400;">Repair System</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node green" style="font-size:0.9rem; padding:14px 22px;">Safe Prompt<br><span style="font-size:0.72rem; font-weight:400;">→ LLM</span></div>
+  </div>
+
+  <div class="decision-row">
+    <div class="decision-box low">
+      <div class="level">LOW</div>
+      <div class="range">score &lt; 0.35</div>
+      <div class="action">Send directly to LLM. No repair needed.</div>
+    </div>
+    <div class="decision-box medium">
+      <div class="level">MEDIUM</div>
+      <div class="range">0.35 – 0.65</div>
+      <div class="action">Attempt repair. Iteratively reduce risk.</div>
+    </div>
+    <div class="decision-box high">
+      <div class="level">HIGH</div>
+      <div class="range">score &gt; 0.65</div>
+      <div class="action">Mandatory repair or clarification required.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ── MODULE 1 ───────────────────────────────────────────────────────────── -->
+<section id="module1">
+  <div class="sec-label">Module 1</div>
+  <h2>Prompt Hallucination Risk Analyzer</h2>
+  <p class="sec-intro">Built and trained on the HaluEval Dialogue dataset. Two ML models work in sequence: a detection model that learns from (prompt, response) pairs, and a prediction model that scores prompts alone.</p>
+
+  <div class="two-col" style="margin-bottom:32px;">
+    <!-- Pipeline 1 -->
+    <div>
+      <h3 style="color:var(--teal); margin-bottom:16px; font-size:0.88rem; text-transform:uppercase; letter-spacing:0.08em;">Pipeline A — Detection</h3>
+      <div class="pipe-wrap">
+
+        <div class="pipe-step blue-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">1</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>HaluEval Dataset</h3>
+            <p>10,000 dialogue rows, each containing a prompt, a correct response, and a hallucinated response.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">10K dialogues</span><span class="pipe-tag">parquet</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step blue-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">2</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>Data Preparation</h3>
+            <p>Sample 2,000 rows → expand to 4,000 pairs: each prompt gets one correct (label 0) and one hallucinated (label 1) response.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">4,000 pairs</span><span class="pipe-tag">balanced labels</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step blue-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">3</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>Feature Extraction (402 dims)</h3>
+            <p>Embed both prompt &amp; response with <code>all-MiniLM-L6-v2</code>. Key signal: cosine similarity between them.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">384-dim embeddings</span><span class="pipe-tag">cosine sim</span><span class="pipe-tag">NER counts</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step blue-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">4</div>
+          </div>
+          <div class="pipe-body">
+            <h3>Train Detection Model</h3>
+            <p>5-fold CV on Logistic Regression vs XGBoost. Logistic Regression wins — AUC <strong style="color:var(--green-b)">0.83</strong> on held-out test.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">Logistic Regression</span><span class="pipe-tag">AUC 0.83</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Pipeline 2 -->
+    <div>
+      <h3 style="color:var(--blue-bright); margin-bottom:16px; font-size:0.88rem; text-transform:uppercase; letter-spacing:0.08em;">Pipeline B — Prediction</h3>
+      <div class="pipe-wrap">
+
+        <div class="pipe-step purple-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">1</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>Composite Risk Labelling</h3>
+            <p>For each of 2,000 unique prompts, build a weighted risk score using the detection model's confidence gap as the primary signal.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">5 components</span><span class="pipe-tag">weighted sum</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step purple-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">2</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>Median Split Labelling</h3>
+            <p>Bottom 50% of scores → LOW (label 0). Top 50% → HIGH (label 1). Creates balanced binary labels for training.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">2,000 prompts</span><span class="pipe-tag">binary labels</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step purple-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">3</div>
+            <div class="pipe-line"></div>
+          </div>
+          <div class="pipe-body">
+            <h3>Feature Extraction (391 dims)</h3>
+            <p>Reuse pre-computed prompt embeddings (384 dims) + 7 structural features: length, entity count, factual density, temporal, question type, complexity.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">384 embedding</span><span class="pipe-tag">7 structural</span></div>
+          </div>
+        </div>
+
+        <div class="pipe-step purple-pipe">
+          <div class="pipe-connector">
+            <div class="pipe-num">4</div>
+          </div>
+          <div class="pipe-body">
+            <h3>Train Prediction Model</h3>
+            <p>5-fold CV on LR vs XGBoost. XGBoost wins — AUC <strong style="color:var(--purple-b)">0.59</strong>. Prompt-only prediction is inherently hard but beats chance.</p>
+            <div class="pipe-tag-row"><span class="pipe-tag">XGBoost</span><span class="pipe-tag">AUC 0.59</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature weights -->
+  <h3 style="margin-bottom:16px;">Composite Risk Score — Feature Weights</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Component</th>
+        <th>Weight</th>
+        <th>Visual</th>
+        <th>Logic</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Detection Confidence Gap</strong></td>
+        <td class="td-blue">35%</td>
+        <td><div class="weight-bar" style="width:140px; background: var(--blue-bright); opacity:0.7;"></div></td>
+        <td style="color:var(--muted2);">When the detection model is uncertain (P(hallucinated) ≈ P(correct)), the prompt is inherently hard</td>
+      </tr>
+      <tr>
+        <td><strong>Factual Entity Density</strong></td>
+        <td class="td-orange">25%</td>
+        <td><div class="weight-bar" style="width:100px; background: var(--orange); opacity:0.7;"></div></td>
+        <td style="color:var(--muted2);">entities / words — fact-heavy prompts require more grounded knowledge</td>
+      </tr>
+      <tr>
+        <td><strong>Temporal Sensitivity</strong></td>
+        <td class="td-purple">20%</td>
+        <td><div class="weight-bar" style="width:80px; background: var(--purple-b); opacity:0.7;"></div></td>
+        <td style="color:var(--muted2);">Keywords: today, latest, current, 2024, 2025, 2026</td>
+      </tr>
+      <tr>
+        <td><strong>Question Type</strong></td>
+        <td class="td-green">10%</td>
+        <td><div class="weight-bar" style="width:40px; background: var(--green-b); opacity:0.7;"></div></td>
+        <td style="color:var(--muted2);">Factual who/what/when/where questions score higher than opinion prompts</td>
+      </tr>
+      <tr>
+        <td><strong>Ambiguity</strong></td>
+        <td class="td-green">10%</td>
+        <td><div class="weight-bar" style="width:40px; background: var(--green-b); opacity:0.7;"></div></td>
+        <td style="color:var(--muted2);">Short prompts (&lt;10 words) or prompts with no named entities score high</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ── MODULE 2 ───────────────────────────────────────────────────────────── -->
+<section id="module2">
+  <div class="sec-label">Module 2</div>
+  <h2>Context-Aware Prompt Repair System</h2>
+  <p class="sec-intro">When a prompt scores MEDIUM or HIGH, Module 2 takes over. The key innovation is a <strong>Gemini triage step</strong> — Gemini reads the prompt and its context and makes an intelligent decision: does it have enough information to repair right now, or does it need to ask the user targeted questions first?</p>
+
+  <!-- Two-call design callout -->
+  <div class="card" style="margin-bottom:32px; border-color: var(--border2);">
+    <h3 style="color:var(--purple-b); margin-bottom:12px;">Gemini Two-Call Design</h3>
+    <div class="two-col">
+      <div>
+        <div style="font-size:0.7rem; font-weight:700; color:var(--green); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px;">Call 1 — Triage</div>
+        <p style="font-size:0.83rem; color:var(--muted2); line-height:1.65;">Gemini reads the prompt + user context and responds with <strong style="color:var(--green-b)">REPAIR</strong> (if it can rewrite confidently) or <strong style="color:var(--orange)">CLARIFY</strong> (if it needs more information from the user).</p>
+        <pre style="margin-top:10px; font-size:0.75rem;">REPAIR
+Explain the constitutional role of the
+President of India as of 2024.
+
+── or ──
+
+CLARIFY
+1. Which country's president?
+2. Historical or current role?</pre>
+      </div>
+      <div>
+        <div style="font-size:0.7rem; font-weight:700; color:var(--purple); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px;">Call 2 — Answer-Grounded Repair</div>
+        <p style="font-size:0.83rem; color:var(--muted2); line-height:1.65;">Only reached after CLARIFY. The user's answers are sent back to Gemini alongside the original prompt. Gemini now has the missing context and produces a grounded, specific rewrite.</p>
+        <pre style="margin-top:10px; font-size:0.75rem;">Original: "Tell me about the president"
+Q: Which country's president?
+A: India
+Q: Historical or current?
+A: Current role
+
+→ "Describe the current constitutional
+   powers of the President of India."</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Repair pipeline -->
+  <div class="pipe-wrap" style="max-width:680px; margin-bottom:40px;">
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num">1</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3>Context Extraction</h3>
+        <p>spaCy NER parses the prompt to extract entities, infer domains (ML, Politics, Economics…), detect task type (explanation, factual lookup, how-to), and flag risk signals (ambiguity, temporal, complexity, entity rarity).</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">spaCy NER</span><span class="pipe-tag">domain inference</span><span class="pipe-tag">risk signals</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num">2</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3>Context Memory Read (SQLite + FAISS)</h3>
+        <p>Retrieve this user's history from SQLite (domains, entities, past clarifications, preferences). Encode the prompt and search FAISS for top-3 semantically similar past prompts. Both are bundled into the Gemini context block.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">SQLite</span><span class="pipe-tag">FAISS top-3</span><span class="pipe-tag">user preferences</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num">3</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3>Gemini Triage Call</h3>
+        <p>The structured triage prompt is sent to Gemini 2.5 Flash. Gemini reads the prompt and all context and responds with either <strong>REPAIR</strong> (rewritten prompt on next line) or <strong>CLARIFY</strong> (numbered questions). This is a genuine AI decision — not a rule-based branch.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">Gemini 2.5 Flash</span><span class="pipe-tag">REPAIR or CLARIFY</span><span class="pipe-tag">intelligent triage</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe" style="position:relative;">
+      <div class="pipe-connector">
+        <div class="pipe-num" style="background:var(--green-dim); color:var(--green-b); border-color:#1a6040;">A</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3 style="color:var(--green-b);">Path A — Direct Repair</h3>
+        <p>Gemini had enough context. The rewritten prompt is re-scored by Module 1. If still MEDIUM/HIGH, one extra refinement pass is attempted. Best-scoring version is kept.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">re-score Module 1</span><span class="pipe-tag">1 extra pass</span><span class="pipe-tag">best-kept</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num" style="background:var(--orange-dim); color:var(--orange); border-color:#4a3000;">B</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3 style="color:var(--orange);">Path B — Clarification Questions</h3>
+        <p>Gemini didn't have enough information. The questions are shown to the user in the dashboard. Answers are stored in context memory. The conversation then moves to Call 2.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">1–3 questions</span><span class="pipe-tag">answers → memory</span><span class="pipe-tag">→ Call 2</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num">4</div>
+        <div class="pipe-line"></div>
+      </div>
+      <div class="pipe-body">
+        <h3>Gemini Answer-Grounded Repair (Call 2)</h3>
+        <p>A second prompt is sent to Gemini containing the original prompt plus the full Q&amp;A transcript. Gemini rewrites the prompt using the user's answers as grounding facts. This produces a specific, contextualised rewrite.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">Q&amp;A transcript</span><span class="pipe-tag">Gemini 2.5 Flash</span><span class="pipe-tag">answer-grounded</span></div>
+      </div>
+    </div>
+
+    <div class="pipe-step green-pipe">
+      <div class="pipe-connector">
+        <div class="pipe-num">5</div>
+      </div>
+      <div class="pipe-body">
+        <h3>Re-Score + Persist</h3>
+        <p>The final repaired prompt is re-scored by Module 1. Best result is persisted to SQLite and FAISS — it enriches future retrievals for this user.</p>
+        <div class="pipe-tag-row"><span class="pipe-tag">Module 1 re-score</span><span class="pipe-tag">SQLite + FAISS write</span><span class="pipe-tag">memory enrichment</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Repair strategies -->
+  <h3 style="margin-bottom:4px;">Repair Strategies (used in extra refinement pass)</h3>
+  <p style="font-size:0.83rem; color:var(--muted2); margin-bottom:0;">When a direct REPAIR result is still MEDIUM/HIGH after re-scoring, one extra pass is run using the strategy matched to detected risk signals.</p>
+  <div class="strategy-grid">
+    <div class="strategy-card">
+      <div class="sig amb">Ambiguity Signal</div>
+      <div class="repair-label">Add Specificity</div>
+      <div class="example">
+        <span class="orig">Before: "Tell me about the president"</span><br>
+        <span class="fixed">After: "Explain the role of the President of India in the current government."</span>
+      </div>
+    </div>
+    <div class="strategy-card">
+      <div class="sig temp">Temporal Signal</div>
+      <div class="repair-label">Add Timeframe</div>
+      <div class="example">
+        <span class="orig">Before: "Who is the prime minister?"</span><br>
+        <span class="fixed">After: "Who was the Prime Minister of the UK as of 2024?"</span>
+      </div>
+    </div>
+    <div class="strategy-card">
+      <div class="sig comp">Complexity Signal</div>
+      <div class="repair-label">Decompose into Sub-questions</div>
+      <div class="example">
+        <span class="orig">Before: "Explain causes and effects of WWI"</span><br>
+        <span class="fixed">After: "1. What triggered World War I? 2. What were its main economic consequences?"</span>
+      </div>
+    </div>
+    <div class="strategy-card">
+      <div class="sig rare">Entity Rarity Signal</div>
+      <div class="repair-label">Add Entity Context</div>
+      <div class="example">
+        <span class="orig">Before: "What did Nāgārjuna say about śūnyatā?"</span><br>
+        <span class="fixed">After: "What did the Indian Buddhist philosopher Nāgārjuna (2nd century CE) write about śūnyatā (emptiness)?"</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FULL PIPELINE ──────────────────────────────────────────────────────── -->
+<section id="pipeline">
+  <div class="sec-label">End-to-End</div>
+  <h2>Integrated System Pipeline</h2>
+  <p class="sec-intro">At runtime, both modules work together as a single pipeline. Every prompt passes through risk scoring; only those above the threshold enter the repair loop.</p>
+
+  <div class="flow" style="flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:32px;">
+    <div class="flow-node blue">User<br>Prompt</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node teal">Extract<br>Features</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node teal">XGBoost<br>Predict</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-node orange">Risk<br>Score</div>
+  </div>
+
+  <div style="display:flex; justify-content:center; gap:40px; flex-wrap:wrap; margin-bottom:32px;">
+    <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+      <div style="font-size:0.72rem; color:var(--green-b); font-weight:700;">LOW → Skip Repair</div>
+      <div class="flow-arrow" style="font-size:1.5rem;">↓</div>
+      <div class="flow-node green">Send to<br>LLM</div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; align-items:center; gap:6px; max-width:580px;">
+      <div style="font-size:0.72rem; color:var(--purple-b); font-weight:700;">MEDIUM/HIGH → Gemini Triage</div>
+      <div class="flow-arrow" style="font-size:1.5rem;">↓</div>
+      <div class="flow" style="flex-direction:column; gap:6px; align-items:center; width:100%;">
+        <div class="flow-node purple">Extract Context + Read Memory<br><span style="font-size:0.7rem;">spaCy · SQLite · FAISS top-3</span></div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node purple" style="background:var(--purple-dim); border-color:var(--purple); font-weight:700;">Gemini Triage Call<br><span style="font-size:0.7rem;">REPAIR or CLARIFY?</span></div>
+        <div class="flow-arrow">↓</div>
+        <!-- two branches -->
+        <div style="display:flex; gap:20px; align-items:flex-start; width:100%; justify-content:center; flex-wrap:wrap;">
+          <!-- Path A -->
+          <div style="display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; min-width:160px;">
+            <div style="font-size:0.68rem; color:var(--green-b); font-weight:700; border:1px solid var(--green); background:var(--green-dim); border-radius:6px; padding:3px 8px;">Path A — REPAIR</div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node teal" style="font-size:0.78rem;">Re-Score<br><span style="font-size:0.68rem;">Module 1</span></div>
+            <div style="font-size:0.68rem; color:var(--muted);">still MEDIUM/HIGH?</div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node teal" style="font-size:0.78rem;">Extra Refinement<br><span style="font-size:0.68rem;">1 more Gemini pass</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node green" style="font-size:0.78rem;">Repaired Prompt</div>
+          </div>
+          <!-- Path B -->
+          <div style="display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; min-width:160px;">
+            <div style="font-size:0.68rem; color:var(--orange); font-weight:700; border:1px solid var(--orange); background:var(--orange-dim); border-radius:6px; padding:3px 8px;">Path B — CLARIFY</div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node orange" style="font-size:0.78rem;">Questions → User<br><span style="font-size:0.68rem;">1–3 targeted Qs</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node orange" style="font-size:0.78rem;">Answers Saved<br><span style="font-size:0.68rem;">SQLite · preferences</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node purple" style="font-size:0.78rem;">Gemini Repair Call 2<br><span style="font-size:0.68rem;">grounded in Q&amp;A</span></div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-node green" style="font-size:0.78rem;">Repaired Prompt</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DB/storage -->
+  <div class="card" style="margin-top:8px;">
+    <h3 style="margin-bottom:12px; color:var(--muted2); font-size:0.8rem; text-transform:uppercase; letter-spacing:0.08em;">Persistent Storage — Context Memory</h3>
+    <div class="card-grid">
+      <div>
+        <h3 style="color:var(--teal);">SQLite Database</h3>
+        <p style="font-size:0.82rem; color:var(--muted2); margin-top:6px;">3 tables: <code>users</code> (preferences), <code>context_entries</code> (per-prompt domains + entities), <code>clarifications</code> (Q&amp;A pairs). Updated after every prompt.</p>
+      </div>
+      <div>
+        <h3 style="color:var(--purple-b);">FAISS Vector Index</h3>
+        <p style="font-size:0.82rem; color:var(--muted2); margin-top:6px;">384-dim IndexFlatIP (cosine similarity). Stores all past prompt embeddings. Retrieves the top-3 most similar to inform context-aware repair.</p>
+      </div>
+      <div>
+        <h3 style="color:var(--orange);">User Preferences</h3>
+        <p style="font-size:0.82rem; color:var(--muted2); margin-top:6px;">Clarification answers feed preferences (e.g. country, detail level). Preferences persist across sessions via <code>localStorage</code> user ID.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── RESULTS ───────────────────────────────────────────────────────────── -->
+<section id="results">
+  <div class="sec-label">Performance</div>
+  <h2>Model Results &amp; Key Findings</h2>
+  <p class="sec-intro">Two ML models form the backbone of Module 1. Both are evaluated with 5-fold stratified cross-validation and a final held-out test set.</p>
+
+  <table style="margin-bottom:32px;">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Task</th>
+        <th>Algorithm</th>
+        <th>CV ROC-AUC</th>
+        <th>Test ROC-AUC</th>
+        <th>Test Accuracy</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Detection Model</strong></td>
+        <td style="color:var(--muted2);">(prompt, response) → hallucinated?</td>
+        <td class="td-teal">Logistic Regression</td>
+        <td class="td-green">0.804</td>
+        <td class="td-green">0.826</td>
+        <td class="td-green">74%</td>
+      </tr>
+      <tr>
+        <td><strong>Prediction Model</strong></td>
+        <td style="color:var(--muted2);">prompt only → risk level</td>
+        <td class="td-purple">XGBoost</td>
+        <td class="td-purple">0.563</td>
+        <td class="td-purple">0.591</td>
+        <td class="td-purple">55%</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="card-grid">
+    <div class="card">
+      <h3 style="color:var(--green-b); margin-bottom:8px;">Why Detection is Strong (AUC 0.83)</h3>
+      <p style="font-size:0.83rem; color:var(--muted2);">Hallucinated responses are semantically divergent from the original prompt. The cosine similarity between prompt and response embeddings is a highly predictive single feature — the logistic regression exploits this directly.</p>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--purple-b); margin-bottom:8px;">Why Prediction is Harder (AUC 0.59)</h3>
+      <p style="font-size:0.83rem; color:var(--muted2);">Predicting hallucination risk from a prompt alone — before any response is generated — is genuinely difficult. AUC &gt; 0.5 confirms real signal above random chance. The composite labelling strategy is the key contribution here.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── TECH STACK ─────────────────────────────────────────────────────────── -->
+<section id="tech">
+  <div class="sec-label">Implementation</div>
+  <h2>Technology Stack</h2>
+  <p class="sec-intro">The entire system runs locally with a lightweight Flask web server and zero cloud infrastructure dependency — Gemini is the only external API call.</p>
+
+  <table>
+    <thead>
+      <tr><th>Component</th><th>Technology</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Web Framework</td><td class="td-blue">Flask (Python)</td><td style="color:var(--muted2);">REST API — <code>/predict</code>, <code>/repair</code>, <code>/clarify</code></td></tr>
+      <tr><td>ML Models</td><td class="td-teal">scikit-learn · XGBoost</td><td style="color:var(--muted2);">Logistic Regression (detection), XGBoost (prediction)</td></tr>
+      <tr><td>Embeddings</td><td class="td-blue">sentence-transformers</td><td style="color:var(--muted2);"><code>all-MiniLM-L6-v2</code> — 384-dim semantic vectors</td></tr>
+      <tr><td>NLP</td><td class="td-blue">spaCy · NLTK</td><td style="color:var(--muted2);">NER, tokenisation, entity extraction</td></tr>
+      <tr><td>Vector Search</td><td class="td-purple">FAISS (IndexFlatIP)</td><td style="color:var(--muted2);">Cosine similarity search over past prompt embeddings</td></tr>
+      <tr><td>Context Memory</td><td class="td-green">SQLite (stdlib)</td><td style="color:var(--muted2);">Persistent per-user context, domains, clarifications</td></tr>
+      <tr><td>Generative AI</td><td class="td-orange">Gemini 2.5 Flash (google-genai)</td><td style="color:var(--muted2);">Prompt repair engine + clarification question generation</td></tr>
+      <tr><td>Dataset</td><td class="td-teal">HaluEval Dialogue</td><td style="color:var(--muted2);">10K dialogue rows with paired correct/hallucinated responses</td></tr>
+      <tr><td>Config</td><td class="td-blue">python-dotenv</td><td style="color:var(--muted2);">Load API keys from <code>.env</code> file</td></tr>
+    </tbody>
+  </table>
+
+  <div class="divider"></div>
+
+  <h3 style="margin-bottom:12px;">Key Architecture Decisions</h3>
+  <div class="card-grid">
+    <div class="card">
+      <h3 style="color:var(--teal); margin-bottom:8px;">predictor.py Refactor</h3>
+      <p style="font-size:0.82rem; color:var(--muted2);">ML inference code lives in <code>predictor.py</code>, not <code>app.py</code>. Both the Flask route and the repair loop import from the same place — no circular dependencies, no duplicate model loading.</p>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--purple-b); margin-bottom:8px;">Flask Blueprint</h3>
+      <p style="font-size:0.82rem; color:var(--muted2);">Module 2 routes are isolated in a Flask Blueprint (<code>repair_routes.py</code>) and registered with a single line. The existing <code>/predict</code> endpoint is completely unchanged.</p>
+    </div>
+    <div class="card">
+      <h3 style="color:var(--green-b); margin-bottom:8px;">Graceful Degradation</h3>
+      <p style="font-size:0.82rem; color:var(--muted2);">If the Gemini API key is missing or quota is exceeded, the system falls back to hard-coded clarification questions. The app never crashes — it always returns a valid JSON response.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── SLIDES ─────────────────────────────────────────────────────────────── -->
+<section id="slides" style="padding:80px 24px;">
+  <div style="max-width:1000px; margin:0 auto;">
+    <div class="sec-label">Presentation</div>
+    <h2>Slide Deck Content</h2>
+    <p class="sec-intro">Complete bullet-point content for a 12-slide academic presentation. Each card maps to one slide.</p>
+
+    <div class="slide-grid">
+
+      <!-- S1 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 1</span>
+          <span class="slide-title">Title Slide</span>
+          <span class="slide-type-tag intro">Intro</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Title:</strong> Pre-Generation Hallucination Prevention Pipeline for Large Language Models</li>
+            <li><strong>Subtitle:</strong> A Two-Module System Combining Risk Analysis, Contextual Memory, and AI-Assisted Prompt Repair</li>
+            <li>Course: Foundations of Generative AI (FGAI)</li>
+            <li>Institution: Reva University (RVU)</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- S2 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 2</span>
+          <span class="slide-title">Problem Statement</span>
+          <span class="slide-type-tag intro">Intro</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li>LLMs generate fluent, confident responses — but frequently hallucinate facts</li>
+            <li>Existing methods detect hallucinations <em>after</em> generation — too late to prevent harm</li>
+            <li>Root cause: poorly specified prompts leave the model without sufficient grounding</li>
+            <li>Key insight: <strong>hallucination risk is predictable from the prompt itself</strong></li>
+            <li>Our solution: prevent hallucinations <em>before</em> generation by improving the prompt</li>
+          </ul>
+          <div class="slide-note">Quote example: "Tell me about the president" — which country? Which president? Which time period? The LLM must guess.</div>
+        </div>
+      </div>
+
+      <!-- S3 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 3</span>
+          <span class="slide-title">System Architecture Overview</span>
+          <span class="slide-type-tag intro">Intro</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Module 1 — Prompt Hallucination Risk Analyzer</strong><br>Predicts a risk score (0–1) and level (LOW / MEDIUM / HIGH) from the prompt alone</li>
+            <li><strong>Module 2 — Context-Aware Prompt Repair System</strong><br>For risky prompts: retrieves user context, rewrites the prompt using Gemini, iterates until safe</li>
+            <li>The two modules are connected through a shared risk score and context memory</li>
+            <li>Final output: a low-risk, specific, unambiguous prompt ready for the LLM</li>
+          </ul>
+          <div class="slide-note">Flow: User Prompt → Risk Score → [if safe] → LLM · [if risky] → Repair Loop → Safe Prompt → LLM</div>
+        </div>
+      </div>
+
+      <!-- S4 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 4</span>
+          <span class="slide-title">Dataset — HaluEval Dialogue</span>
+          <span class="slide-type-tag m1">Module 1</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Source:</strong> HaluEval — a benchmark for hallucination evaluation</li>
+            <li>10,000 dialogue entries, each with a prompt, a <em>correct</em> response, and a <em>hallucinated</em> response</li>
+            <li>Sampled 2,000 rows → expanded to <strong>4,000 training pairs</strong> (1:1 correct/hallucinated)</li>
+            <li>Labels: 0 = correct response, 1 = hallucinated response</li>
+            <li>Unique prompts: 2,000 (used for prompt-level risk prediction in Pipeline B)</li>
+          </ul>
+          <div class="slide-note">Clever expansion: each prompt appears twice — once with a correct response and once with a hallucinated one. This creates a perfectly balanced binary classification dataset.</div>
+        </div>
+      </div>
+
+      <!-- S5 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 5</span>
+          <span class="slide-title">Module 1 — Feature Engineering</span>
+          <span class="slide-type-tag m1">Module 1</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Sentence Embeddings (384 dims)</strong> — all-MiniLM-L6-v2 encodes semantic meaning</li>
+            <li><strong>Cosine Similarity</strong> — between prompt and response embeddings (strongest single feature for detection)</li>
+            <li><strong>Structural Features (7 dims):</strong> word count, sentence count, entity count, factual density (entities/words), temporal keywords, is_question, connector complexity</li>
+            <li><strong>Named Entity Recognition</strong> — spaCy en_core_web_sm for entity extraction</li>
+            <li>Detection: 402 total features · Prediction: 391 total features</li>
+          </ul>
+          <div class="slide-note">The cosine similarity between prompt and response is the single most informative feature — hallucinated responses tend to drift semantically from the prompt.</div>
+        </div>
+      </div>
+
+      <!-- S6 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 6</span>
+          <span class="slide-title">Module 1 — ML Models &amp; Results</span>
+          <span class="slide-type-tag m1">Module 1</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li>Both pipelines: 5-fold stratified cross-validation, then final held-out test (20%)</li>
+            <li><strong>Detection (Pipeline A):</strong> Logistic Regression wins — Test AUC <strong>0.83</strong>, Accuracy 74%</li>
+            <li><strong>Prediction (Pipeline B):</strong> XGBoost wins — Test AUC <strong>0.59</strong>, Accuracy 55%</li>
+            <li>Composite risk labelling (5 weighted components) creates meaningful prompt-level labels</li>
+            <li>AUC &gt; 0.5 for prediction confirms real signal — prompt-only prediction is inherently hard</li>
+          </ul>
+          <div class="slide-note">The prediction model's modest AUC (0.59) is expected — predicting hallucination from a prompt alone, before the response exists, is an open research problem. We show it is tractable.</div>
+        </div>
+      </div>
+
+      <!-- S7 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 7</span>
+          <span class="slide-title">Module 2 — Gemini Triage Design</span>
+          <span class="slide-type-tag m2">Module 2</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Step 1 — Context + Memory:</strong> spaCy NER → entities, domains, risk signals; SQLite user prefs; FAISS top-3 similar past prompts</li>
+            <li><strong>Step 2 — Gemini Triage Call (Call 1):</strong> Gemini reads the prompt + all context and decides: <em>REPAIR</em> or <em>CLARIFY</em></li>
+            <li><strong>Path A — REPAIR:</strong> Gemini returns the rewritten prompt immediately → Module 1 re-scores → one extra refinement pass if still MEDIUM/HIGH</li>
+            <li><strong>Path B — CLARIFY:</strong> Gemini returns 1–3 targeted questions → user answers → answers saved to SQLite → Gemini Repair Call 2 produces grounded rewrite</li>
+            <li><strong>Key insight:</strong> Gemini only asks questions when it genuinely cannot produce a good rewrite — not as a fallback after failure</li>
+          </ul>
+          <div class="slide-note">Two-call design: Call 1 = triage decision (REPAIR vs CLARIFY). Call 2 = answer-grounded repair (only on Path B). Both calls receive full user context including past prompts and preferences.</div>
+        </div>
+      </div>
+
+      <!-- S8 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 8</span>
+          <span class="slide-title">Module 2 — Context Memory &amp; RAG</span>
+          <span class="slide-type-tag m2">Module 2</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>SQLite (3 tables):</strong> users (preferences), context_entries (per-prompt), clarifications (Q&amp;A pairs)</li>
+            <li><strong>FAISS vector index:</strong> IndexFlatIP with 384-dim cosine similarity — retrieves similar past prompts</li>
+            <li>Session identity via UUID in browser localStorage — context persists across sessions</li>
+            <li>Every repaired prompt is also stored — memory grows richer with each interaction</li>
+            <li>Clarification answers automatically update user preferences (e.g. country = India)</li>
+          </ul>
+          <div class="slide-note">This implements a lightweight RAG (Retrieval Augmented Generation) system: the repair LLM is grounded in retrieved user-specific context, not just its training data.</div>
+        </div>
+      </div>
+
+      <!-- S9 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 9</span>
+          <span class="slide-title">Module 2 — Refinement Strategies</span>
+          <span class="slide-type-tag m2">Module 2</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li>After the first repair attempt, if Module 1 still scores MEDIUM/HIGH, one extra <em>refinement pass</em> is triggered using a targeted strategy</li>
+            <li><strong>Add Specificity</strong> (ambiguity signal) — insert entity names, locations, subjects</li>
+            <li><strong>Add Timeframe</strong> (temporal signal) — append explicit year or period</li>
+            <li><strong>Decompose Complexity</strong> (complexity signal) — split into numbered sub-questions</li>
+            <li><strong>Add Entity Context</strong> (entity rarity signal) — clarify obscure or ambiguous entities</li>
+            <li><strong>General Clarify</strong> (default) — improve specificity and precision</li>
+          </ul>
+          <div class="slide-note">Strategy is selected automatically from detected risk signals and applied in the extra refinement pass — not in the primary triage call. The best-scoring prompt across all passes is always returned.</div>
+        </div>
+      </div>
+
+      <!-- S10 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 10</span>
+          <span class="slide-title">Live System Demo</span>
+          <span class="slide-type-tag result">Results</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li>Web dashboard at <code>http://localhost:5000</code></li>
+            <li>Enter prompt → Module 1 scores risk instantly (single model inference)</li>
+            <li>MEDIUM / HIGH → "Repair Prompt" button appears</li>
+            <li>Repair card shows: iteration history, strategy used per iteration, final risk score</li>
+            <li>"Use Repaired Prompt" — copies repaired text to input, re-runs risk check</li>
+            <li>Clarification flow: answer questions → memory updated → repair re-attempted</li>
+          </ul>
+          <div class="slide-note">Demo prompt: "Tell me about the president" → Gemini decides CLARIFY → asks "Which country?" + "Current or historical?" → user answers "India / current" → Call 2 produces "Who is the current President of India and what are their key responsibilities?" (LOW)</div>
+        </div>
+      </div>
+
+      <!-- S11 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 11</span>
+          <span class="slide-title">Key Innovations</span>
+          <span class="slide-type-tag result">Results</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Pre-generation prevention</strong> — not detection after the fact, but prevention before LLM call</li>
+            <li><strong>Composite labelling strategy</strong> — uses detection model confidence as a training signal for the prediction model (bootstrapping)</li>
+            <li><strong>Intelligent triage</strong> — Gemini reads context first and decides whether to repair directly or ask questions; no unnecessary clarification requests</li>
+            <li><strong>User context memory</strong> — RAG over personal history makes repair personalised and accurate</li>
+            <li><strong>Graceful degradation</strong> — falls back to clarification if AI repair fails; never crashes</li>
+            <li><strong>Modular architecture</strong> — Modules 1 and 2 are independently replaceable</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- S12 -->
+      <div class="slide-card">
+        <div class="slide-header">
+          <span class="slide-num">SLIDE 12</span>
+          <span class="slide-title">Conclusion &amp; Future Work</span>
+          <span class="slide-type-tag close">Close</span>
+        </div>
+        <div class="slide-body">
+          <ul>
+            <li><strong>Achieved:</strong> A working end-to-end pre-generation hallucination prevention pipeline</li>
+            <li><strong>Module 1:</strong> Detection AUC 0.83 · Prediction AUC 0.59 (above chance for prompt-only)</li>
+            <li><strong>Module 2:</strong> Context-aware repair with memory, RAG, and iterative feedback loop</li>
+            <li><strong>Future — Fine-tuned repair model:</strong> Train a specialised model on (risky prompt → safe prompt) pairs instead of using a general-purpose LLM</li>
+            <li><strong>Future — Multi-agent optimisation:</strong> Multiple repair agents working in parallel with voting</li>
+            <li><strong>Future — Enterprise API layer:</strong> Deploy as a middleware proxy in front of any LLM API</li>
+          </ul>
+          <div class="slide-note">The system demonstrates that hallucination is not just a model problem — it is also a prompt problem. Fixing the prompt is faster, cheaper, and more controllable than retraining the model.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<footer>
+  Hallucination Prevention Pipeline &nbsp;·&nbsp; Reva University &nbsp;·&nbsp; FGAI Course Project &nbsp;·&nbsp; 2026
+</footer>
+
+</body>
+</html>

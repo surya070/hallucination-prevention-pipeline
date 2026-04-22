@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hallucination Risk Checker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 24px;
+      gap: 20px;
+    }
+
+    .card {
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 640px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: #c9d1d9;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #c9d1d9;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: #6b7280;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #94a3b8;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      padding: 14px 16px;
+      resize: vertical;
+      min-height: 110px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: #5b6af0; }
+    textarea::placeholder { color: #4b5563; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 13px;
+      background: #5b6af0;
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    button:hover  { background: #4a58e0; }
+    button:active { opacity: 0.85; }
+    button:disabled { background: #2d3148; color: #4b5563; cursor: not-allowed; }
+
+    .clear-memory-btn {
+      margin-top: 10px;
+      background: #7f1d1d;
+      font-size: 0.82rem;
+      padding: 9px 13px;
+      width: auto;
+    }
+    .clear-memory-btn:hover { background: #991b1b; }
+    #clear-memory-msg { font-size: 0.8rem; color: #4ade80; margin-top: 6px; min-height: 1em; }
+
+    /* ── Risk result area ─────────────────────────────────────────────────── */
+    #result { margin-top: 28px; display: none; }
+
+    .result-box {
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .result-box.LOW    { background: #052e16; border: 1px solid #16a34a; }
+    .result-box.MEDIUM { background: #1c1700; border: 1px solid #ca8a04; }
+    .result-box.HIGH   { background: #1f0707; border: 1px solid #dc2626; }
+
+    .level-badge {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .LOW    .level-badge { color: #4ade80; }
+    .MEDIUM .level-badge { color: #facc15; }
+    .HIGH   .level-badge { color: #f87171; }
+
+    .score-info { text-align: right; }
+
+    .score-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .LOW    .score-value { color: #4ade80; }
+    .MEDIUM .score-value { color: #facc15; }
+    .HIGH   .score-value { color: #f87171; }
+
+    .score-label {
+      font-size: 0.75rem;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .meter-wrap {
+      margin-top: 14px;
+      height: 6px;
+      background: #2d3148;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    .LOW    .meter-fill { background: #16a34a; }
+    .MEDIUM .meter-fill { background: #ca8a04; }
+    .HIGH   .meter-fill { background: #dc2626; }
+
+    .description { margin-top: 10px; font-size: 0.8rem; color: #6b7280; }
+
+    /* ── Spinner ──────────────────────────────────────────────────────────── */
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid #2d3148;
+      border-top-color: #5b6af0;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 12px auto 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg { margin-top: 14px; color: #f87171; font-size: 0.85rem; }
+
+    /* ── Repair card ─────────────────────────────────────────────────────── */
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin: 20px 0 8px;
+    }
+
+    /* Iteration history */
+    .iteration-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid #2d3148;
+    }
+    .iteration-row:last-child { border-bottom: none; }
+
+    .iter-num {
+      font-size: 0.72rem;
+      color: #6b7280;
+      min-width: 28px;
+      padding-top: 2px;
+    }
+
+    .iter-text {
+      font-size: 0.85rem;
+      color: #c9d1d9;
+      flex: 1;
+      line-height: 1.5;
+    }
+
+    .iter-strategy {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-style: italic;
+      white-space: nowrap;
+    }
+
+    .iter-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .iter-badge.LOW    { background: #052e16; color: #4ade80; }
+    .iter-badge.MEDIUM { background: #1c1700; color: #facc15; }
+    .iter-badge.HIGH   { background: #1f0707; color: #f87171; }
+
+    /* Repaired prompt box */
+    .repaired-box {
+      background: #0d1f12;
+      border: 1px solid #16a34a;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .repaired-box.MEDIUM {
+      background: #130f00;
+      border-color: #ca8a04;
+    }
+
+    .repaired-prompt-text {
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+    }
+
+    .repaired-score-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .repaired-score-val {
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .repaired-score-val.LOW    { color: #4ade80; }
+    .repaired-score-val.MEDIUM { color: #facc15; }
+    .repaired-score-val.HIGH   { color: #f87171; }
+
+    .use-btn {
+      background: #16a34a;
+    }
+    .use-btn:hover { background: #15803d; }
+
+    /* Clarification section */
+    .clarification-item { margin-bottom: 16px; }
+
+    .clarification-item label {
+      font-size: 0.875rem;
+      color: #c9d1d9;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 400;
+      margin-bottom: 6px;
+    }
+
+    .clarification-item input {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .clarification-item input:focus { border-color: #5b6af0; }
+
+    /* Outcome banners */
+    .outcome-banner {
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .outcome-banner.repaired         { background: #052e16; color: #4ade80; border: 1px solid #16a34a; }
+    .outcome-banner.partially_repaired { background: #1c1700; color: #facc15; border: 1px solid #ca8a04; }
+    .outcome-banner.needs_clarification { background: #1f0707; color: #f87171; border: 1px solid #dc2626; }
+
+    /* Context chips */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      font-size: 0.72rem;
+      background: #2d3148;
+      color: #94a3b8;
+      border-radius: 20px;
+      padding: 3px 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Module 1: Risk Checker card ──────────────────────────────────────── -->
+  <div class="card">
+    <h1>Hallucination Risk Checker</h1>
+    <p class="subtitle">Enter a prompt to estimate how likely it is to cause an LLM to hallucinate.</p>
+
+    <label for="prompt">Prompt</label>
+    <textarea
+      id="prompt"
+      placeholder="e.g. Who won the Nobel Prize in Physics in 2024?"
+      autofocus
+    ></textarea>
+
+    <button id="btn" onclick="checkRisk()">Check Risk</button>
+    <div class="spinner" id="spinner"></div>
+    <p class="error-msg" id="error"></p>
+
+    <div id="result">
+      <div class="result-box" id="result-box">
+        <span class="level-badge" id="level-text"></span>
+        <div class="score-info">
+          <div class="score-value" id="score-text"></div>
+          <div class="score-label">risk score</div>
+        </div>
+      </div>
+      <div class="meter-wrap">
+        <div class="meter-fill" id="meter" style="width:0%"></div>
+      </div>
+      <p class="description" id="desc"></p>
+    </div>
+  </div>
+
+  <!-- ── Module 2: Prompt Repair card (hidden until risk is MEDIUM/HIGH) ─── -->
+  <div class="card" id="repair-card" style="display:none;">
+    <h2>Prompt Repair</h2>
+    <p class="subtitle" id="repair-subtitle">
+      This prompt has elevated hallucination risk. Click below to automatically
+      repair it using contextual memory and AI-assisted rewriting.
+    </p>
+
+    <button id="repair-btn" onclick="repairPrompt()">Repair Prompt</button>
+    <div class="spinner" id="repair-spinner"></div>
+    <p class="error-msg" id="repair-error"></p>
+
+    <!-- Outcome banner -->
+    <div class="outcome-banner" id="outcome-banner" style="display:none;"></div>
+
+    <!-- Iteration history -->
+    <div id="iteration-section" style="display:none;">
+      <p class="section-label">Repair Iterations</p>
+      <div id="iteration-list"></div>
+    </div>
+
+    <!-- Final repaired prompt -->
+    <div id="repaired-result" style="display:none;">
+      <p class="section-label">Repaired Prompt</p>
+      <div class="repaired-box" id="repaired-box">
+        <p class="repaired-prompt-text" id="repaired-prompt-text"></p>
+        <div class="repaired-score-row">
+          <span class="repaired-score-val" id="repaired-score-val"></span>
+          <span class="iter-badge" id="repaired-level-badge"></span>
+        </div>
+      </div>
+      <button class="use-btn" onclick="useRepairedPrompt()">Use Repaired Prompt</button>
+    </div>
+
+    <!-- Context chips (domains + entities detected) -->
+    <div id="context-section" style="display:none;">
+      <p class="section-label">Detected Context</p>
+      <div class="chip-row" id="domain-chips"></div>
+      <div class="chip-row" id="entity-chips" style="margin-top:6px;"></div>
+    </div>
+
+    <!-- Clarification questions -->
+    <div id="clarification-section" style="display:none;">
+      <p class="section-label">Clarification Needed</p>
+      <p class="subtitle" style="margin-bottom:16px;">
+        Please answer the questions below to help the system repair your prompt more accurately.
+      </p>
+      <div id="clarification-list"></div>
+      <button onclick="submitClarifications()">Submit Answers &amp; Retry</button>
+    </div>
+
+    <!-- Clear memory -->
+    <div style="margin-top:24px; border-top:1px solid #2d3148; padding-top:16px;">
+      <button class="clear-memory-btn" onclick="clearMemory()">🗑 Clear My Memory</button>
+      <p id="clear-memory-msg"></p>
+    </div>
+  </div>
+
+  <script>
+    // ── Constants ─────────────────────────────────────────────────────────────
+    const descriptions = {
+      LOW:    "This prompt has low hallucination risk. The LLM is likely to respond accurately.",
+      MEDIUM: "This prompt carries moderate hallucination risk. Verify key facts in the response.",
+      HIGH:   "This prompt has high hallucination risk. The LLM may fabricate or confuse details."
+    };
+
+    const outcomeMessages = {
+      repaired:              "Prompt successfully repaired — risk reduced to LOW.",
+      partially_repaired:    "Prompt partially repaired — risk reduced but not yet LOW. Consider clarifying further.",
+      needs_clarification:   "Could not repair automatically. Please answer the clarification questions below.",
+      no_repair_needed:      "No repair needed — this prompt is already LOW risk.",
+      gemini_unavailable:    "Gemini API unavailable."
+    };
+
+    // ── Persistent session user ID (localStorage) ─────────────────────────────
+    function getUserId() {
+      let uid = localStorage.getItem("repair_user_id");
+      if (!uid) {
+        uid = "user_" + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem("repair_user_id", uid);
+      }
+      return uid;
+    }
+
+    // ── Module 1: Check risk ──────────────────────────────────────────────────
+    async function checkRisk() {
+      const prompt  = document.getElementById("prompt").value.trim();
+      const btn     = document.getElementById("btn");
+      const spinner = document.getElementById("spinner");
+      const error   = document.getElementById("error");
+      const result  = document.getElementById("result");
+
+      error.textContent    = "";
+      result.style.display = "none";
+      hideRepairCard();
+
+      if (!prompt) { error.textContent = "Please enter a prompt first."; return; }
+
+      btn.disabled          = true;
+      spinner.style.display = "block";
+
+      try {
+        const res  = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await res.json();
+
+        if (data.error) { error.textContent = data.error; return; }
+
+        const box   = document.getElementById("result-box");
+        const level = document.getElementById("level-text");
+        const score = document.getElementById("score-text");
+        const meter = document.getElementById("meter");
+        const desc  = document.getElementById("desc");
+
+        box.className     = "result-box " + data.level;
+        level.textContent = data.level;
+        score.textContent = data.score.toFixed(4);
+        meter.style.width = (data.score * 100).toFixed(1) + "%";
+        desc.textContent  = descriptions[data.level];
+        result.style.display = "block";
+
+        // Show repair card for MEDIUM / HIGH prompts
+        if (data.level !== "LOW") showRepairCard(data.level);
+
+      } catch (e) {
+        error.textContent = "Something went wrong. Is the server running?";
+      } finally {
+        btn.disabled          = false;
+        spinner.style.display = "none";
+      }
+    }
+
+    // ── Module 2 helpers ──────────────────────────────────────────────────────
+
+    function hideRepairCard() {
+      document.getElementById("repair-card").style.display = "none";
+    }
+
+    function showRepairCard(level) {
+      const card = document.getElementById("repair-card");
+      card.style.display = "block";
+
+      // Reset internal state
+      document.getElementById("outcome-banner").style.display    = "none";
+      document.getElementById("iteration-section").style.display = "none";
+      document.getElementById("repaired-result").style.display   = "none";
+      document.getElementById("context-section").style.display   = "none";
+      document.getElementById("clarification-section").style.display = "none";
+      document.getElementById("repair-error").textContent        = "";
+      document.getElementById("repair-btn").disabled             = false;
+
+      document.getElementById("repair-subtitle").textContent =
+        level === "HIGH"
+          ? "This prompt has HIGH hallucination risk. Click below to auto-repair it."
+          : "This prompt has MEDIUM hallucination risk. Click below to attempt a repair.";
+
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // ── Repair a prompt ───────────────────────────────────────────────────────
+    async function repairPrompt() {
+      const prompt    = document.getElementById("prompt").value.trim();
+      const userId    = getUserId();
+      const repairBtn = document.getElementById("repair-btn");
+      const spinner   = document.getElementById("repair-spinner");
+      const errEl     = document.getElementById("repair-error");
+
+      repairBtn.disabled    = true;
+      spinner.style.display = "block";
+      errEl.textContent     = "";
+
+      // Hide previous results
+      document.getElementById("outcome-banner").style.display    = "none";
+      document.getElementById("iteration-section").style.display = "none";
+      document.getElementById("repaired-result").style.display   = "none";
+      document.getElementById("context-section").style.display   = "none";
+      document.getElementById("clarification-section").style.display = "none";
+
+      try {
+        const res  = await fetch("/repair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, user_id: userId })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errEl.textContent = data.error || "Repair failed. Please try again.";
+          return;
+        }
+
+        renderRepairResult(data);
+
+      } catch (e) {
+        errEl.textContent = "Could not reach the server. Is the app running?";
+      } finally {
+        repairBtn.disabled    = false;
+        spinner.style.display = "none";
+      }
+    }
+
+    // ── Render the repair result ──────────────────────────────────────────────
+    function renderRepairResult(data) {
+      // Outcome banner
+      const banner = document.getElementById("outcome-banner");
+      const errEl2 = document.getElementById("repair-error");
+      if (data.outcome === "gemini_unavailable") {
+        errEl2.textContent = data.error || "Gemini API unavailable. Please try again later.";
+        banner.style.display = "none";
+        return;
+      }
+      banner.className       = "outcome-banner " + data.outcome;
+      banner.textContent     = outcomeMessages[data.outcome] || data.outcome;
+      banner.style.display   = "block";
+
+      // Iteration history (skip if no iterations)
+      if (data.iterations && data.iterations.length > 0) {
+        const list = document.getElementById("iteration-list");
+        list.innerHTML = "";
+        data.iterations.forEach(iter => {
+          const row = document.createElement("div");
+          row.className = "iteration-row";
+
+          const promptSnippet = iter.prompt.length > 120
+            ? iter.prompt.substring(0, 120) + "…"
+            : iter.prompt;
+
+          row.innerHTML = `
+            <span class="iter-num">#${iter.iteration}</span>
+            <span class="iter-text">${escHtml(promptSnippet)}</span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+              <span class="iter-badge ${iter.level}">${iter.level} &nbsp;${iter.score.toFixed(4)}</span>
+              ${iter.strategy ? `<span class="iter-strategy">${iter.strategy}</span>` : ""}
+            </div>
+          `;
+          list.appendChild(row);
+        });
+        document.getElementById("iteration-section").style.display = "block";
+      }
+
+      // Final repaired prompt (show when repair happened)
+      if (data.outcome === "repaired" || data.outcome === "partially_repaired") {
+        const box = document.getElementById("repaired-box");
+        box.className = "repaired-box " + data.final_level;
+
+        document.getElementById("repaired-prompt-text").textContent = data.final_prompt;
+
+        const scoreVal = document.getElementById("repaired-score-val");
+        scoreVal.textContent  = "Score: " + data.final_score.toFixed(4);
+        scoreVal.className    = "repaired-score-val " + data.final_level;
+
+        const lvlBadge = document.getElementById("repaired-level-badge");
+        lvlBadge.textContent  = data.final_level;
+        lvlBadge.className    = "iter-badge " + data.final_level;
+
+        document.getElementById("repaired-result").style.display = "block";
+
+        // Store for "Use Repaired Prompt" button
+        window._lastRepairedPrompt = data.final_prompt;
+      }
+
+      // Detected context chips
+      if (data.context) {
+        const domainRow  = document.getElementById("domain-chips");
+        const entityRow  = document.getElementById("entity-chips");
+        domainRow.innerHTML  = "";
+        entityRow.innerHTML  = "";
+
+        (data.context.domains || []).forEach(d => {
+          const chip = document.createElement("span");
+          chip.className   = "chip";
+          chip.textContent = d;
+          domainRow.appendChild(chip);
+        });
+
+        (data.context.entities || []).slice(0, 8).forEach(e => {
+          const chip = document.createElement("span");
+          chip.className   = "chip";
+          chip.textContent = e;
+          entityRow.appendChild(chip);
+        });
+
+        if ((data.context.domains || []).length > 0 || (data.context.entities || []).length > 0) {
+          document.getElementById("context-section").style.display = "block";
+        }
+      }
+
+      // Clarification questions
+      if (data.outcome === "needs_clarification" && data.clarification_questions && data.clarification_questions.length > 0) {
+        const clarList = document.getElementById("clarification-list");
+        clarList.innerHTML = "";
+        data.clarification_questions.forEach((q, i) => {
+          const item = document.createElement("div");
+          item.className = "clarification-item";
+          item.innerHTML = `
+            <label>${escHtml(q)}</label>
+            <input type="text" id="clarify-ans-${i}" placeholder="Your answer…" />
+          `;
+          clarList.appendChild(item);
+        });
+        window._clarifyQuestions    = data.clarification_questions;
+        window._clarifyOriginalPrompt = document.getElementById("prompt").value.trim();
+        document.getElementById("clarification-section").style.display = "block";
+      }
+    }
+
+    // ── "Use Repaired Prompt" button ─────────────────────────────────────────
+    function useRepairedPrompt() {
+      if (!window._lastRepairedPrompt) return;
+      document.getElementById("prompt").value = window._lastRepairedPrompt;
+      hideRepairCard();
+      checkRisk();
+    }
+
+    // ── Submit clarification answers ──────────────────────────────────────────
+    async function submitClarifications() {
+      const userId   = getUserId();
+      const prompt   = window._clarifyOriginalPrompt || document.getElementById("prompt").value.trim();
+      const questions = window._clarifyQuestions || [];
+
+      const answers = questions.map((q, i) => ({
+        question: q,
+        answer:   (document.getElementById("clarify-ans-" + i)?.value || "").trim()
+      })).filter(a => a.answer);
+
+      const repairBtn = document.getElementById("repair-btn");
+      const spinner   = document.getElementById("repair-spinner");
+      const errEl     = document.getElementById("repair-error");
+
+      repairBtn.disabled    = true;
+      spinner.style.display = "block";
+      errEl.textContent     = "";
+
+      // Hide clarification form while processing
+      document.getElementById("clarification-section").style.display = "none";
+      document.getElementById("outcome-banner").style.display         = "none";
+
+      try {
+        const res  = await fetch("/clarify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, user_id: userId, answers })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errEl.textContent = data.error || "Clarification submission failed.";
+          return;
+        }
+
+        renderRepairResult(data);
+
+      } catch (e) {
+        errEl.textContent = "Could not reach the server.";
+      } finally {
+        repairBtn.disabled    = false;
+        spinner.style.display = "none";
+      }
+    }
+
+    // ── Utility ───────────────────────────────────────────────────────────────
+    function escHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Submit on Ctrl+Enter
+    document.getElementById("prompt").addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) checkRisk();
+    });
+
+    // ── Clear memory ──────────────────────────────────────────────────────────
+    async function clearMemory() {
+      const msg = document.getElementById("clear-memory-msg");
+      msg.style.color = "#9ca3af";
+      msg.textContent = "Clearing…";
+      try {
+        const res = await fetch("/clear-memory", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: getUserId() })
+        });
+        const data = await res.json();
+        if (data.status === "ok") {
+          msg.style.color = "#4ade80";
+          msg.textContent = "Memory cleared successfully.";
+        } else {
+          msg.style.color = "#f87171";
+          msg.textContent = "Failed to clear memory.";
+        }
+      } catch (e) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Error: " + e.message;
+      }
+      setTimeout(() => { msg.textContent = ""; }, 3000);
+    }
+  </script>
+</body>
+</html>
