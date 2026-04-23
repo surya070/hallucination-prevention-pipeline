@@ -1,202 +1,167 @@
-# Hallucination Risk Project
+# Hallucination Risk Analyzer + AI Prompt Repair System
 
-Predicts how likely a prompt is to cause an LLM to hallucinate — before any response is generated.
+> **Predicts hallucination risk in LLM prompts before a response is generated — and automatically rewrites risky prompts using contextual memory and generative AI.**
 
 ---
 
-## What It Does
+## Why This Exists
 
-Two complementary models work together:
+Every LLM hallucinates. The question is: *can you predict it before it happens?*
 
-1. **Detection Model** — given a (prompt, response) pair, classifies whether the response is hallucinated or correct (ROC-AUC: 0.83)
-2. **Prediction Model** — given only a prompt, estimates the hallucination risk level: LOW / MEDIUM / HIGH (ROC-AUC: 0.59)
+This project tackles that problem in two stages:
+
+1. **Detect** hallucinations in (prompt, response) pairs using a trained classifier
+2. **Predict** risk from the prompt alone — then **automatically repair** high-risk prompts using Gemini + user memory before they ever reach an LLM
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Risk Classifier | XGBoost + Logistic Regression (scikit-learn) |
+| Prompt Embeddings | `all-MiniLM-L6-v2` via Sentence Transformers |
+| NER / Context Extraction | spaCy `en_core_web_sm` |
+| Vector Similarity Search | FAISS |
+| Prompt Repair LLM | Google Gemini (`gemini-3-flash`) |
+| Context Memory | SQLite (3 tables: users, context entries, clarifications) |
+| Web App | Flask + vanilla JS |
+| Dataset | HaluEval Dialogue (10,000 examples) |
+
+---
+
+## System Architecture
+
+```
+User Prompt
+    │
+    ▼
+┌─────────────────────────────┐
+│  MODULE 1 — Risk Classifier │
+│                             │
+│  spaCy NER → features       │
+│  MiniLM → 384-dim embedding │
+│  XGBoost → risk score       │
+│                             │
+│  LOW / MEDIUM / HIGH        │
+└──────────────┬──────────────┘
+               │  MEDIUM or HIGH?
+               ▼
+┌─────────────────────────────────────────┐
+│  MODULE 2 — Context-Aware Prompt Repair │
+│                                         │
+│  SQLite  → user history & preferences  │
+│  FAISS   → top-3 similar past prompts  │
+│  Gemini  → REPAIR or CLARIFY decision  │
+│                                         │
+│  If REPAIR → rewritten prompt           │
+│  If CLARIFY → targeted questions        │
+│    → user answers → Gemini repairs      │
+│                                         │
+│  Module 1 re-scores the repaired prompt │
+│  Best result persisted to SQLite+FAISS  │
+└─────────────────────────────────────────┘
+```
+
+---
+
+## Module 1 — Hallucination Risk Classifier
+
+### How it was built
+
+**Pipeline 1 — Detection (does this response hallucinate?)**
+
+- Source: HaluEval Dialogue — 10,000 rows, each with a correct + hallucinated response
+- Sampled 2,000 rows → expanded to **4,000 labelled (prompt, response) pairs**
+- Key insight: *cosine similarity between prompt embedding and response embedding is the strongest signal* — hallucinated responses are semantically divergent from their prompts
+- 5-fold stratified CV → **Logistic Regression wins at ROC-AUC 0.83**
+
+**Pipeline 2 — Prediction (is this prompt risky, before any response?)**
+
+- Composite risk score built from 5 weighted signals:
+
+| Signal | Weight | Intuition |
+|---|:---:|---|
+| Classifier confidence gap | 0.35 | Low gap = model was confused = hard prompt |
+| Factual entity density | 0.25 | More entities = more things to get wrong |
+| Temporal sensitivity | 0.20 | "latest", "2024", "current" = knowledge cutoff risk |
+| Question type | 0.10 | Who/what/when > opinion questions |
+| Ambiguity | 0.10 | Short, vague prompts = underspecified |
+
+- **XGBoost wins at ROC-AUC 0.59** — statistically meaningful given this is prompt-only prediction (no response to compare against)
+
+### Inference
+
+```
+prompt → MiniLM embed (384d) + structural features (7d)
+       → XGBoost → score
+       → < 0.35 : LOW    (safe)
+       → 0.35–0.65 : MEDIUM
+       → > 0.65 : HIGH   (likely to hallucinate)
+```
+
+---
+
+## Module 2 — Context-Aware Prompt Repair
+
+When a prompt scores MEDIUM or HIGH, the repair system kicks in.
+
+### What makes this interesting
+
+- **Memory-augmented:** every user's past prompts, entities, domains, and Q&A answers are stored in SQLite and retrieved at repair time
+- **RAG over personal history:** FAISS retrieves the top-3 semantically similar prompts this user has submitted before — grounding Gemini's rewrite in their context
+- **Two-call Gemini design:** Call 1 decides REPAIR or CLARIFY. If CLARIFY, user answers questions, answers are persisted, then Call 2 produces a grounded rewrite
+- **Self-improving:** every repaired prompt is written back to SQLite + FAISS, making future retrievals richer
+
+### Repair flow
+
+```
+Call 1 → Gemini reads prompt + user context
+        ├── REPAIR  → rewrites immediately → Module 1 re-scores
+        └── CLARIFY → returns 1–3 questions
+                        → user answers
+                        → answers saved to SQLite
+                        → Call 2 → grounded rewrite → re-score
+```
+
+---
+
+## Model Performance
+
+| Model | Task | CV ROC-AUC | Test ROC-AUC | Test Accuracy |
+|---|---|:---:|:---:|:---:|
+| Logistic Regression | Response hallucination detection | 0.804 | **0.83** | 0.74 |
+| XGBoost | Prompt-only risk prediction | 0.563 | **0.59** | 0.55 |
+
+The detection model is strong because hallucinated responses diverge semantically from their prompts — captured by cosine similarity.
+
+The prompt risk model is intentionally harder — predicting hallucination from a prompt alone (no response seen) is an open research problem. AUC > 0.5 with a composite label confirms genuine learned signal.
 
 ---
 
 ## Project Structure
 
 ```
-HallucinationRiskProject/
+proj/
+├── app.py                          ← Flask app (Module 1 + 2 endpoints)
+├── predictor.py                    ← inference: embed → features → score
+├── config.py                       ← model name, thresholds, paths
+├── repair/
+│   ├── repair_engine.py            ← Gemini triage + repair prompts
+│   ├── feedback_loop.py            ← orchestrates the full repair pipeline
+│   ├── context_extractor.py        ← spaCy NER → domains, entities, risk signals
+│   ├── context_memory.py           ← SQLite read/write (users, context, clarifications)
+│   ├── context_retriever.py        ← FAISS index load, search, write
+│   └── clarification_agent.py      ← clarification question generation
 ├── data/
-│   ├── raw/
-│   │   └── halu-eval-dialogue.parquet        ← source dataset (HaluEval)
-│   └── processed/
-│       ├── final_dataset.csv                 ← 4,000 labelled (prompt, response) pairs
-│       ├── features_dataset.csv              ← 4,000 × 402 features for detection
-│       ├── prompt_embeddings.npy             ← 2,000 × 384 reusable prompt embeddings
-│       ├── prompt_dataset.csv                ← 2,000 prompts with composite risk labels
-│       └── prompt_features.csv              ← 2,000 × 395 features for prediction
-├── models/
-│   ├── hallucination_model.pkl               ← detection model (Logistic Regression)
-│   ├── detection_feature_columns.pkl
-│   ├── detection_evaluation.png
-│   ├── prompt_model.pkl                      ← prompt risk model (XGBoost)
-│   ├── prompt_feature_columns.pkl
-│   ├── prompt_embedder_name.pkl
-│   └── prompt_evaluation.png
+│   ├── raw/halu-eval-dialogue.parquet
+│   ├── processed/                  ← embeddings, features, labelled datasets
+│   └── context_db/                 ← SQLite DB + FAISS index (runtime)
+├── models/                         ← trained .pkl files + evaluation plots
 ├── scripts/
-│   ├── detection/
-│   │   ├── prepare_dataset.py               ← step 1
-│   │   ├── feature_extraction.py            ← step 2
-│   │   └── train_model.py                   ← step 3
-│   ├── prediction/
-│   │   ├── prepare_prompt_dataset.py        ← step 4
-│   │   ├── feature_extraction_prompt.py     ← step 5
-│   │   └── train_prompt_model.py            ← step 6
-│   └── predict_prompt.py                    ← CLI inference
-├── app.py                                   ← Flask web UI
-├── templates/
-│   └── index.html
-├── venv/
-└── requirements.txt
-```
-
----
-
-## Full Pipeline
-
-### Pipeline 1 — Detection (Response Level)
-
-**Question:** *Is this response a hallucination or not?*
-
-```
-Raw Dataset (halu-eval-dialogue.parquet)
-  │  10,000 rows — each has a dialogue, correct response, hallucinated response
-  ▼
-[prepare_dataset.py]
-  Sample 2,000 rows → expand to 4,000 pairs:
-    (prompt, correct_response)      → label 0  (not hallucinated)
-    (prompt, hallucinated_response) → label 1  (hallucinated)
-  ▼
-[feature_extraction.py]
-  Encode all prompts + responses with all-MiniLM-L6-v2 (384-dim embeddings)
-  Key features per row:
-    - 384-dim response embedding
-    - cosine_similarity(prompt_emb, response_emb)  ← most important feature
-    - response: word count, entity count, factual density, negation count
-    - prompt:   word count, entity count, is_question, has_temporal
-    - length_ratio = response_words / prompt_words
-  Saves 2,000 prompt embeddings to .npy for reuse in Pipeline 2
-  ▼
-[train_model.py]
-  5-fold stratified cross-validation:
-    Logistic Regression  → ROC-AUC 0.804  ← winner
-    XGBoost              → ROC-AUC 0.772
-  Final held-out test: Accuracy 0.74, ROC-AUC 0.83
-```
-
-### Pipeline 2 — Prediction (Prompt Level)
-
-**Question:** *Before seeing any response — how risky is this prompt?*
-
-```
-[prepare_prompt_dataset.py]
-  For each of 2,000 unique prompts, build a composite risk score:
-
-  Component                  Weight   Logic
-  ─────────────────────────────────────────────────────────────────
-  Detection confidence gap   0.35    P(hallucinated) close to P(correct)
-                                     → model was confused → hard prompt
-  Factual entity density     0.25    entities / words → fact-heavy = risky
-  Temporal sensitivity       0.20    "today", "latest", "2024" etc. = risky
-  Question type              0.10    who/what/when/where > opinion questions
-  Ambiguity                  0.10    short + sparse prompts = underspecified
-  ─────────────────────────────────────────────────────────────────
-
-  Normalize each to [0,1] → weighted sum
-  Median split: bottom 50% = LOW (label 0), top 50% = HIGH (label 1)
-  Score std = 0.114  → meaningful variance (not random)
-  ▼
-[feature_extraction_prompt.py]
-  Reuse pre-computed prompt embeddings from Pipeline 1
-  Add structural features: length, entity count, factual density, temporal, is_question
-  ▼
-[train_prompt_model.py]
-  5-fold stratified CV:
-    Logistic Regression  → ROC-AUC 0.555
-    XGBoost              → ROC-AUC 0.563  ← winner
-  Final held-out test: Accuracy 0.55, ROC-AUC 0.59
-```
-
-### Inference
-
-```
-[predict_prompt.py  /  app.py]
-  user_prompt
-    → embed with all-MiniLM-L6-v2 (384 dims)
-    → extract structural features (7 dims)
-    → prompt_model.predict_proba(features)
-    → score < 0.35  →  LOW    (unlikely to hallucinate)
-       score 0.35–0.65  →  MEDIUM
-       score > 0.65     →  HIGH   (likely to hallucinate)
-```
-
----
-
-## Pseudocode
-
-```python
-# ══ PIPELINE 1: DETECTION ══════════════════════════════════════
-
-dataset = load("halu-eval-dialogue.parquet")
-sampled = sample(dataset, n=2000)
-
-rows = []
-for prompt, correct, hallucinated in sampled:
-    rows.add(prompt, correct,      label=0)
-    rows.add(prompt, hallucinated, label=1)
-# → 4,000 rows
-
-embedder = SentenceTransformer("all-MiniLM-L6-v2")
-prompt_embs   = embedder.encode(all prompts)    # (4000, 384)
-response_embs = embedder.encode(all responses)  # (4000, 384)
-
-for each row:
-    features = concat(
-        response_embs[row],                               # 384 dims
-        cosine_sim(prompt_embs[row], response_embs[row]), # 1 dim
-        structural_features(prompt, response)             # 13 dims
-    )
-
-best_model = pick_by_cv_roc_auc(LogisticRegression, XGBoost)
-# → Logistic Regression wins (AUC 0.83)
-save(best_model → hallucination_model.pkl)
-
-
-# ══ PIPELINE 2: PROMPT RISK ════════════════════════════════════
-
-for each unique prompt:
-    p_correct      = hallucination_model.score(prompt, correct_response)
-    p_hallucinated = hallucination_model.score(prompt, hallucinated_response)
-    conf_signal    = 1 - |p_hallucinated - p_correct|   # low gap = risky
-
-    risk_score = (
-        0.35 * conf_signal
-        + 0.25 * (entity_count / word_count)
-        + 0.20 * count_temporal_keywords(prompt)
-        + 0.10 * score_question_type(prompt)
-        + 0.10 * ambiguity_score(prompt)
-    )
-
-label = 1 if risk_score >= median(all_scores) else 0
-
-prompt_features = concat(prompt_embedding, structural_features(prompt))
-best_model = pick_by_cv_roc_auc(LogisticRegression, XGBoost)
-# → XGBoost wins (AUC 0.59)
-save(best_model → prompt_model.pkl)
-
-
-# ══ INFERENCE ══════════════════════════════════════════════════
-
-def predict_risk(user_prompt):
-    emb      = embedder.encode(user_prompt)          # 384 dims
-    struct   = extract_structural_features(prompt)   # 7 dims
-    features = concat(struct, emb)
-    score    = prompt_model.predict_proba(features)[class=1]
-
-    if   score < 0.35: return "LOW",    score
-    elif score < 0.65: return "MEDIUM", score
-    else:              return "HIGH",   score
+│   ├── detection/                  ← prepare → extract → train (Pipeline 1)
+│   └── prediction/                 ← prepare → extract → train (Pipeline 2)
+└── templates/index.html            ← single-page web UI
 ```
 
 ---
@@ -204,16 +169,19 @@ def predict_risk(user_prompt):
 ## Setup & Run
 
 ```bash
-# 1. Create and activate virtual environment
-python -m venv venv
-venv\Scripts\activate          # Windows
-source venv/bin/activate       # Mac/Linux
+# 1. Create venv with Python 3.11
+py -3.11 -m venv venv
+venv\Scripts\activate        # Windows
+source venv/bin/activate     # Mac/Linux
 
 # 2. Install dependencies
 pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 
-# 3. Run full training pipeline
+# 3. Add your Gemini API key
+echo GEMINI_API_KEY=your_key_here > .env
+
+# 4. (Optional) Retrain from scratch
 python scripts/detection/prepare_dataset.py
 python scripts/detection/feature_extraction.py
 python scripts/detection/train_model.py
@@ -221,32 +189,17 @@ python scripts/prediction/prepare_prompt_dataset.py
 python scripts/prediction/feature_extraction_prompt.py
 python scripts/prediction/train_prompt_model.py
 
-# 4. Launch web UI
+# 5. Launch
 python app.py
-# → open http://localhost:5000
-
-# Or use CLI
-python scripts/predict_prompt.py
+# → http://localhost:5000
 ```
 
 ---
 
 ## Dataset
 
-**HaluEval Dialogue** (`halu-eval-dialogue.parquet`)
-- 10,000 dialogue examples
-- Each row: `dialogue_history`, `right_response`, `hallucinated_response`
-- 2,000 rows sampled for this project → expanded to 4,000 training pairs
+**HaluEval Dialogue** — a benchmark dataset of human-annotated hallucinations in dialogue systems.
 
----
-
-## Model Performance
-
-| Model | Task | ROC-AUC (CV) | ROC-AUC (Test) |
-|-------|------|:---:|:---:|
-| Logistic Regression | Response detection | 0.804 | 0.826 |
-| XGBoost | Prompt risk prediction | 0.563 | 0.591 |
-
-The detection model is strong because hallucinated responses are often semantically divergent from the prompt — captured directly by the cosine similarity feature.
-
-The prompt risk model is intentionally harder: predicting hallucination risk from a prompt alone (no response) is a genuinely difficult task. AUC > 0.5 confirms real signal above chance.
+- 10,000 dialogue examples with paired correct + hallucinated responses
+- 2,000 rows sampled → 4,000 training pairs (balanced classes)
+- Source: [HaluEval (EMNLP 2023)](https://github.com/RUCAIBox/HaluEval)
